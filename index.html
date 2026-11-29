@@ -78,6 +78,9 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 #imcr output{flex:none;font-size:34px}
 #imcr b{font-size:18px}
 .conv #imck{padding:14px;background:var(--amber);color:#2a1d04;font-weight:700}
+.cnote{display:flex;flex-direction:column;gap:6px;color:var(--txt);opacity:.78;font-size:13.5px;line-height:1.45;padding:2px 2px 10px}
+.cnote p{margin:0}
+.cnote b{color:var(--amber)}
 .cmh{margin:2px 0;font-size:15px;color:var(--txt)}
 .cm{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 .cm button{padding:10px 6px;font-size:15px;line-height:1.2;min-height:0}
@@ -178,6 +181,7 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
     <div class="cr"><output id="co">0</output><select id="ct" aria-label="Para"></select></div>
     <div id="crw" hidden><small>Cotação: quanto vale 1 da moeda de origem na moeda de destino</small><input id="cr" inputmode="decimal" placeholder="ex.: 5,50" aria-label="Cotação"></div>
     <button id="cu" type="button">Usar na calculadora</button>
+    <div class="cnote" id="cnote"></div>
     </div>
     <div class="cpanel" id="imc" hidden>
     <div class="cb"><button id="imcbk" type="button">← Grandezas</button><b>IMC</b></div>
@@ -895,8 +899,47 @@ function special(){
  }
  return false;
 }
+
+/* ---------- explicações de cada conversão ---------- */
+const NOTA={
+ 'Comprimento':'Todas as unidades são convertidas passando pelo metro: o valor vira metros e depois a unidade de destino. Ex.: 1 polegada = 2,54 cm, 1 pé = 30,48 cm, 1 milha = 1.609,344 m, 1 braça = 2,2 m e 1 légua = 6,6 km.',
+ 'Distância':'Vai de escalas minúsculas a astronômicas, sempre passando pelo metro. 1 UA (unidade astronômica) é a distância média Terra–Sol, cerca de 149,6 milhões de km; 1 ano-luz é o quanto a luz percorre em um ano, cerca de 9,46 trilhões de km.',
+ 'Massa':'Convertida passando pelo quilograma. Ex.: 1 libra = 453,59 g, 1 onça = 28,35 g, 1 tonelada = 1.000 kg e 1 arroba = 15 kg.',
+ 'Corrente elétrica':'A unidade-base é o ampère (A). Os prefixos mudam por fatores de mil: pico (10⁻¹²), nano (10⁻⁹), micro (10⁻⁶), mili (10⁻³), quilo (10³) e mega (10⁶). Ex.: 1 mA = 0,001 A.',
+ 'Quantidade de substância':'A unidade-base é o mol, que corresponde a cerca de 6,022 × 10²³ partículas (constante de Avogadro). Os prefixos seguem fatores de mil. Ex.: 1 mmol = 0,001 mol.',
+ 'Intensidade luminosa':'A unidade-base é a candela (cd), que mede a intensidade da luz emitida em uma direção. Ex.: 1 kcd = 1.000 cd e 1 mcd = 0,001 cd.',
+ 'Área':'Convertida passando pelo metro quadrado. 1 hectare = 10.000 m²; 1 km² = 1.000.000 m²; 1 acre ≈ 4.046,86 m²; alqueire paulista = 24.200 m² e alqueire mineiro = 48.400 m².',
+ 'Volume':'Convertido passando pelo litro. 1 m³ = 1.000 L, 1 mL = 0,001 L, 1 galão EUA ≈ 3,785 L e 1 fl oz EUA ≈ 29,57 mL.',
+ 'Velocidade':'Convertida passando por metros por segundo. km/h → m/s divide por 3,6 (e m/s → km/h multiplica por 3,6). 1 mph = 0,44704 m/s e 1 nó = 1 milha náutica por hora ≈ 1,852 km/h.',
+ 'Tempo':'Convertido passando pelo segundo. 1 minuto = 60 s, 1 hora = 3.600 s, 1 dia = 86.400 s e 1 semana = 604.800 s.',
+ 'Dados':'A unidade-base é o byte, e 1 byte = 8 bits. Aqui KB, MB, GB e TB usam base 1.000 (1 KB = 1.000 bytes), como fabricantes de discos e operadoras, e não 1.024.',
+ 'Temperatura':'Não é só multiplicar: o valor é convertido por fórmulas, passando pelo °C. °F = °C × 9/5 + 32 e K = °C + 273,15. Ex.: 0 °C = 32 °F = 273,15 K. Aceita valores negativos (digite o sinal − antes do número).',
+ 'Pressão':'Convertida passando pelo pascal (Pa). 1 kPa = 1.000 Pa, 1 bar = 100.000 Pa, 1 atm = 101.325 Pa, 1 psi ≈ 6.894,76 Pa e 1 mmHg ≈ 133,32 Pa.',
+ 'Energia':'Convertida passando pelo joule (J). 1 cal = 4,184 J, 1 kcal = 4.184 J, 1 Wh = 3.600 J, 1 kWh = 3,6 milhões de J e 1 BTU ≈ 1.055 J.',
+ 'Potência':'Convertida passando pelo watt (W). 1 kW = 1.000 W, 1 cv ≈ 735,5 W, 1 hp ≈ 745,7 W e 1 BTU/h ≈ 0,293 W.',
+ 'Força':'Convertida passando pelo newton (N). 1 kN = 1.000 N, 1 kgf (quilograma-força) = 9,80665 N e 1 lbf (libra-força) ≈ 4,448 N.',
+ 'Ângulo':'Convertido passando pelo grau. 1 volta = 360°, 1 radiano = 180/π ≈ 57,2958° e 1 grado = 0,9°. Útil para trocar entre graus e radianos antes de usar funções trigonométricas.',
+ 'Frequência':'Convertida passando pelo hertz (Hz), que é 1 ciclo por segundo. 1 kHz = 1.000 Hz, 1 MHz = 1 milhão de Hz e 1 rpm (rotações por minuto) = 1/60 Hz.',
+ 'Densidade':'Convertida passando por kg/m³. 1 g/cm³ = 1 g/mL = 1 kg/L = 1.000 kg/m³ (a água vale cerca de 1 g/cm³). 1 lb/pé³ ≈ 16,018 kg/m³.',
+ 'Vazão':'Volume por tempo, convertido passando por litros por segundo. 1 L/min = 1/60 L/s, 1 m³/h ≈ 0,2778 L/s e 1 m³/s = 1.000 L/s.',
+ 'Torque':'Convertido passando pelo newton-metro (N·m). 1 kgf·m = 9,80665 N·m e 1 lbf·pé ≈ 1,3558 N·m.',
+ 'Culinária':'Usa medidas de cozinha brasileiras, convertidas passando pelo mL: xícara = 240 mL, colher de sopa = 15 mL, colher de chá = 5 mL e copo americano = 190 mL. 1 L = 1.000 mL.',
+ 'Consumo':'Mede quanto o veículo rende. km/L: quilômetros por litro (quanto maior, mais econômico). L/100 km: litros gastos em 100 km, é o inverso (100 ÷ km/L), então quanto menor, mais econômico. mpg: milhas por galão EUA, 1 mpg ≈ 0,4251 km/L.',
+ 'Bases':'Troca o sistema de numeração de um número inteiro. Decimal usa 0–9; binário usa só 0 e 1; octal usa 0–7; hexadecimal usa 0–9 e A–F. Ex.: decimal 255 = binário 11111111 = octal 377 = hexadecimal FF. Se aparecer —, há um dígito inválido para a base escolhida.',
+ 'Moeda':'O app funciona offline, por isso não busca a cotação sozinho: você informa quanto vale 1 unidade da moeda de origem na moeda de destino. O resultado é o valor × a cotação. A cotação digitada fica salva no aparelho.'
+};
+const NOTA_USO='<b>Como usar:</b> digite o valor no campo de cima e escolha a unidade de origem ao lado (De). A unidade de destino fica na lista de baixo (Para) e o resultado aparece na hora. O botão ⇅ troca as duas unidades. “Usar na calculadora” envia o resultado para a calculadora científica. “← Grandezas” volta à lista.';
+function showNote(cat){
+ const e=$('#cnote');if(!e)return;
+ let uso=NOTA_USO;
+ if(cat==='Bases')uso='<b>Como usar:</b> digite o número no campo de cima (sem ponto nem vírgula), escolha a base de origem (De) e a base de destino (Para); o resultado aparece na hora. O botão ⇅ troca as duas bases. “← Grandezas” volta à lista.';
+ if(cat==='Moeda')uso='<b>Como usar:</b> escolha a moeda de origem (De) e a de destino (Para), preencha a cotação (ex.: 5,50) e digite o valor. O botão ⇅ troca as moedas e já inverte a cotação. “Usar na calculadora” envia o resultado para a calculadora científica. “← Grandezas” volta à lista.';
+ if(cat==='Temperatura')uso=NOTA_USO.replace('A unidade de destino','A escala de destino').replace('as duas unidades','as duas escalas');
+ e.innerHTML='<p><b>Como funciona:</b> '+(NOTA[cat]||'')+'</p><p>'+uso+'</p>';
+}
 function fillUnits(){
  const cat=$('#cc').value,L=U[cat],d=D[cat]||[1,2];
+ showNote(cat);
  if(cat==='Bases')$('#cv').value=$('#cv').value.replace(/\./g,'');else fmtCv();
  $('#crw').hidden=cat!=='Moeda';$('#cu').hidden=cat==='Bases';$('#cv').inputMode=cat==='Bases'?'text':'decimal';
  [['#cf',d[0]],['#ct',d[1]]].forEach(([s,idx])=>{
